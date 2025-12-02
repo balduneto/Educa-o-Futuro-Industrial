@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Painel Estratégico de Inovação 2035</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Bibliotecas Essenciais -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js" crossorigin></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js" crossorigin></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prop-types/15.8.1/prop-types.min.js" crossorigin></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/recharts/2.12.3/Recharts.min.js" crossorigin></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js" crossorigin></script>
+
+    <style>
+        body { 
+            font-family: 'Inter', system-ui, -apple-system, sans-serif; 
+            background-color: #f1f5f9; 
+            overflow-x: hidden; 
+        }
+        .animate-fadeIn { animation: fadeIn 0.5s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .scrollbar-hide::-webkit-scrollbar { display: none; }
+        .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+        const { 
+            ComposedChart, Line, Bar, PieChart, Pie, Cell, Radar, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis,
+            XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, BarChart, LabelList
+        } = window.Recharts;
+        
+        // --- ÍCONES (Componentes React SVG) ---
+        const IconBase = ({ children, ...props }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+                {children}
+            </svg>
+        );
+
+        const Icons = {
+            TrendingUp: (props) => <IconBase {...props}><polyline points="23 6 13.5 15.5 8.5 10.5 1 18" /><polyline points="17 6 23 6 23 12" /></IconBase>,
+            AlertTriangle: (props) => <IconBase {...props}><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" /><path d="M12 9v4" /><path d="M12 17h.01" /></IconBase>,
+            Lightbulb: (props) => <IconBase {...props}><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-1 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5" /><path d="M9 18h6" /><path d="M10 22h4" /></IconBase>,
+            Target: (props) => <IconBase {...props}><circle cx="12" cy="12" r="10" /><circle cx="12" cy="12" r="6" /><circle cx="12" cy="12" r="2" /></IconBase>,
+            CheckCircle: (props) => <IconBase {...props}><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" /></IconBase>,
+            MousePointerClick: (props) => <IconBase {...props}><path d="m9 9 5 12 1.8-5.2L21 14Z" /><path d="M7.2 2.2 8 5.1" /><path d="m5.1 8-2.9-.8" /><path d="M14 4.1 12 6" /><path d="m6 12-1.9 2" /></IconBase>,
+            Hand: (props) => <IconBase {...props}><path d="M18 11V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v0" /><path d="M14 10V4a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v2" /><path d="M10 10.5V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v8" /><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15" /></IconBase>,
+            Factory: (props) => <IconBase {...props}><path d="M2 20a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8l-7 5V8l-7 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z" /><path d="M17 18h1" /><path d="M12 18h1" /><path d="M7 18h1" /></IconBase>,
+            Sprout: (props) => <IconBase {...props}><path d="M7 20h10" /><path d="M10 20c5.5-2.5.8-6.4 3-10" /><path d="M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8z" /><path d="M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1.7-1.3 2.9-3.3 3-5.5-1.4-1.3-3.5-1.7-6.2-.3z" /></IconBase>,
+            FlaskConical: (props) => <IconBase {...props}><path d="M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2" /><path d="M8.5 2h7" /><path d="M7 16h10" /></IconBase>,
+            Zap: (props) => <IconBase {...props}><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" /></IconBase>,
+            Cpu: (props) => <IconBase {...props}><rect x="4" y="4" width="16" height="16" rx="2" /><rect x="9" y="9" width="6" height="6" /><path d="M15 2v2" /><path d="M15 20v2" /><path d="M2 15h2" /><path d="M2 9h2" /><path d="M20 15h2" /><path d="M20 9h2" /><path d="M9 2v2" /><path d="M9 20v2" /></IconBase>,
+            MapPin: (props) => <IconBase {...props}><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" /><circle cx="12" cy="10" r="3" /></IconBase>,
+            FileText: (props) => <IconBase {...props}><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z" /><polyline points="14 2 14 8 20 8" /><line x1="16" x2="8" y1="13" y2="13" /><line x1="16" x2="8" y1="17" y2="17" /><line x1="10" x2="8" y1="9" y2="9" /></IconBase>,
+            BookOpen: (props) => <IconBase {...props}><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" /><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" /></IconBase>,
+            Info: (props) => <IconBase {...props}><circle cx="12" cy="12" r="10" /><path d="M12 16v-4" /><path d="M12 8h.01" /></IconBase>,
+            Globe: (props) => <IconBase {...props}><circle cx="12" cy="12" r="10" /><line x1="2" x2="22" y1="12" y2="12" /><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" /></IconBase>,
+            ChevronRight: (props) => <IconBase {...props}><path d="m9 18 6-6-6-6" /></IconBase>,
+            Scale: (props) => <IconBase {...props}><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1z" /><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1z" /><path d="M7 21h10" /><path d="M12 3v18" /><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2" /></IconBase>,
+            Banknote: (props) => <IconBase {...props}><rect width="20" height="12" x="2" y="6" rx="2" /><circle cx="12" cy="12" r="2" /><path d="M6 12h.01M18 12h.01" /></IconBase>,
+            Briefcase: (props) => <IconBase {...props}><rect width="20" height="14" x="2" y="7" rx="2" ry="2" /><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" /></IconBase>
+        };
+
+        // --- DADOS ---
+        const engineeringFlowData = [
+            { year: '2020', matriculas: 180000, formados: 45000, demanda: 65000 },
+            { year: '2021', matriculas: 190000, formados: 42000, demanda: 77000 },
+            { year: '2022', matriculas: 185000, formados: 40000, demanda: 90000 },
+            { year: '2023', matriculas: 200000, formados: 39000, demanda: 99000 },
+            { year: '2024', matriculas: 210000, formados: 38000, demanda: 106000 },
+            { year: '2025', matriculas: 220000, formados: 37000, demanda: 112000 },
+        ];
+
+        const evasionCausesData = [
+            { name: 'Base Fraca (Exatas)', value: 35, color: '#b91c1c' },
+            { name: 'Metodologia Passiva', value: 25, color: '#c2410c' },
+            { name: 'Fator Financeiro', value: 20, color: '#1d4ed8' },
+            { name: 'Sem Visão de Futuro', value: 15, color: '#4338ca' },
+            { name: 'Outros', value: 5, color: '#475569' },
+        ];
+
+        const skillsGapData = [
+            { subject: 'Cálculo', academia: 90, mercado: 40, fullMark: 100 },
+            { subject: 'IA/Code', academia: 30, mercado: 100, fullMark: 100 },
+            { subject: 'Liderança', academia: 20, mercado: 85, fullMark: 100 },
+            { subject: 'Negócios', academia: 40, mercado: 90, fullMark: 100 },
+            { subject: 'Inglês', academia: 50, mercado: 95, fullMark: 100 },
+            { subject: 'Resolução', academia: 45, mercado: 100, fullMark: 100 },
+        ];
+
+        const patentParticipationData = [
+            { year: '2015', residentes: 22, naoResidentes: 78 },
+            { year: '2024', residentes: 30, naoResidentes: 70 },
+        ];
+
+        const topICTsPatentsData = [
+            { name: 'UFCG (PB)', valor: 86 },
+            { name: 'UFPB (PB)', valor: 76 },
+            { name: 'UFMG (MG)', valor: 71 },
+            { name: 'UNICAMP (SP)', valor: 68 },
+            { name: 'UFRJ (RJ)', valor: 59 },
+        ];
+
+        const regionalDeepData = {
+            norte: { region: "Norte", title: "A Farmácia da Floresta", biome: "Amazônia", color: "emerald", icon: "Sprout", intro: "A Amazônia não é apenas o pulmão do mundo, é o maior banco genético do planeta.", techs: ["Genômica", "Fármacos", "Nutracêuticos"], opportunity: "Mercado global de bioeconomia ($7.7 tri).", action: "Laboratórios in-loco na floresta." },
+            nordeste: { region: "Nordeste", title: "A Arábia Saudita da Energia Limpa", biome: "Caatinga", color: "yellow", icon: "Zap", intro: "Com ventos constantes e sol forte, o Nordeste é o hub global de energia renovável.", techs: ["Hidrogênio Verde (H2V)", "Eólica Offshore", "Solar"], opportunity: "Exportação de H2V para a Europa.", action: "Engenharia de Eletrólise." },
+            centro: { region: "Centro-Oeste", title: "O Celeiro Tecnológico", biome: "Cerrado", color: "orange", icon: "FlaskConical", intro: "Aqui a tecnologia alimenta o mundo. Satélites e genética produzindo mais.", techs: ["CRISPR", "Agro Drones", "Bioinsumos"], opportunity: "Segurança alimentar global.", action: "IoT e 5G no Campo." },
+            sudeste: { region: "Sudeste", title: "O Vale do Silício Brasileiro", biome: "Mata Atlântica", color: "indigo", icon: "Cpu", intro: "O foco é recuperar a complexidade industrial com alta tecnologia.", techs: ["Semicondutores", "Grafeno", "IA Industrial"], opportunity: "Reindustrialização (Nearshoring).", action: "Hubs de Inovação Aberta." },
+            sul: { region: "Sul", title: "Fábricas Inteligentes", biome: "Pampa", color: "blue", icon: "Factory", intro: "Tradição em fazer bem feito, agora com robôs.", techs: ["Robótica", "Medicina Precisão", "Agro 4.0"], opportunity: "Automação e Veículos Elétricos.", action: "Ensino Técnico Dual." }
+        };
+
+        const actionPlanData = [
+            {
+                phase: "Curto Prazo (1-2 anos)",
+                goal: "Engajamento Imediato",
+                action: "Inserir desafios reais da indústria no 1º semestre de engenharia.",
+                example: "Exemplo Real: A Stellantis (Fiat/Jeep) em MG utiliza 'Minor Degrees' para ensinar Python e Análise de Dados a engenheiros mecânicos, permitindo que analisem telemetria de carros já no estágio.",
+                color: "indigo"
+            },
+            {
+                phase: "Médio Prazo (3-5 anos)",
+                goal: "Inovação Tangível",
+                action: "Transformar TCCs em depósitos de Patentes com apoio da FINEP.",
+                example: "Exemplo Real: Alunos da UFCG (Paraíba) desenvolveram um sistema de dessalinização solar em seu TCC que virou patente e hoje é utilizado por comunidades locais e startups de agrotech.",
+                color: "indigo"
+            },
+            {
+                phase: "Longo Prazo (5+ anos)",
+                goal: "Simbiose Completa",
+                action: "Criar Hubs de Inovação Aberta dentro do Campus Universitário.",
+                example: "Exemplo Real: O modelo 'John Deere' no parque tecnológico da PUC-RS, onde engenheiros da empresa e alunos co-habitam o mesmo prédio para desenvolver tratores autônomos.",
+                color: "indigo"
+            }
+        ];
+
+        // --- COMPONENTES VISUAIS ---
+
+        const InteractiveBadge = ({ text = "Interativo" }) => (
+            <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-indigo-600 text-white border border-indigo-400 text-[10px] md:text-[11px] font-black uppercase tracking-wider shadow-md animate-pulse whitespace-nowrap">
+                <Icons.MousePointerClick className="w-3 h-3 md:w-4 md:h-4" /> {text}
+            </span>
+        );
+
+        const ChartFooter = ({ source, period, note }) => (
+            <div className="mt-6 pt-4 border-t-2 border-slate-200 text-xs md:text-sm text-slate-800 bg-slate-50 p-3 rounded-lg">
+                <div className="flex flex-col md:flex-row md:flex-wrap md:gap-x-6 gap-y-2">
+                    <p><strong className="text-slate-900">Fonte:</strong> {source}</p>
+                    <p><strong className="text-slate-900">Período:</strong> {period}</p>
+                </div>
+                {note && <p className="mt-2 text-slate-700"><strong>Nota:</strong> {note}</p>}
+            </div>
+        );
+
+        const DidacticGuide = ({ title, children, type = "info" }) => {
+            const styles = {
+                info: "bg-white border-l-8 border-indigo-700 text-slate-900 shadow-lg ring-1 ring-slate-200",
+                alert: "bg-white border-l-8 border-red-600 text-slate-900 shadow-lg ring-1 ring-slate-200",
+                success: "bg-emerald-50 border-l-8 border-emerald-600 text-emerald-950 shadow-lg ring-1 ring-emerald-200",
+                neutral: "bg-white border-l-8 border-slate-600 text-slate-900 shadow-lg ring-1 ring-slate-200"
+            };
+            const Icon = type === 'info' ? Icons.BookOpen : type === 'alert' ? Icons.AlertTriangle : type === 'success' ? Icons.CheckCircle : Icons.Info;
+            const iconColor = type === 'info' ? 'text-indigo-700' : type === 'alert' ? 'text-red-600' : type === 'success' ? 'text-emerald-700' : 'text-slate-700';
+
+            return (
+                <div className={`p-4 md:p-6 rounded-r-xl mb-8 md:mb-10 ${styles[type]}`}>
+                    <div className="flex flex-col md:flex-row gap-3 md:gap-5">
+                        <div className="mt-1 flex-shrink-0 hidden md:block"><Icon className={`w-8 h-8 ${iconColor}`} /></div>
+                        <div className="flex items-center gap-2 md:hidden mb-2">
+                            <Icon className={`w-6 h-6 ${iconColor}`} />
+                            <h4 className="text-lg font-black uppercase tracking-wide">{title}</h4>
+                        </div>
+                        <div>
+                            <h4 className="text-xl font-black mb-3 uppercase tracking-wide hidden md:block">{title}</h4>
+                            <div className="text-base md:text-lg leading-relaxed font-bold space-y-3">{children}</div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const SectionHeader = ({ title, iconName, color = "indigo", textColor = "text-slate-900" }) => {
+            const Icon = Icons[iconName];
+            return (
+                <div className="flex flex-col md:flex-row items-start md:items-center gap-4 md:gap-5 mb-6 md:mb-8 border-b-4 border-slate-200 pb-4">
+                    <div className={`p-3 md:p-4 bg-${color}-700 rounded-2xl shadow-xl text-white inline-flex`}>
+                        <Icon className="w-8 h-8 md:w-10 md:h-10" />
+                    </div>
+                    <h2 className={`text-2xl md:text-4xl lg:text-5xl font-black ${textColor} tracking-tight leading-tight`}>{title}</h2>
+                </div>
+            );
+        };
+
+        const DataCard = ({ title, value, subtext, trend, type="neutral" }) => {
+            const colors = {
+                neutral: "bg-white border-slate-300 text-slate-900 ring-2 ring-slate-100",
+                danger: "bg-red-50 border-red-300 text-red-950 ring-2 ring-red-100",
+                success: "bg-emerald-50 border-emerald-300 text-emerald-950 ring-2 ring-emerald-100",
+                info: "bg-blue-50 border-blue-300 text-blue-950 ring-2 ring-blue-100"
+            };
+            return (
+                <div className={`p-5 md:p-6 rounded-2xl border-2 ${colors[type]} shadow-lg transition-transform duration-200`}>
+                    <h4 className="text-xs md:text-sm font-black uppercase tracking-wider opacity-80 mb-2 border-b border-current pb-1 inline-block">{title}</h4>
+                    <div className="text-3xl md:text-5xl font-black mb-3 tracking-tighter">{value}</div>
+                    <div className="flex items-center gap-2 text-xs md:text-sm font-bold bg-white/50 p-1 rounded w-fit">
+                        {trend === 'up' && <Icons.TrendingUp className="w-4 h-4 md:w-5 md:h-5" />}
+                        {trend === 'down' && <Icons.TrendingUp className="w-4 h-4 md:w-5 md:h-5 transform rotate-180" />}
+                        <span>{subtext}</span>
+                    </div>
+                </div>
+            );
+        };
+
+        const renderCustomizedLabel = ({ cx, cy, midAngle, innerRadius, outerRadius, percent }) => {
+            const RADIAN = Math.PI / 180;
+            const radius = innerRadius + (outerRadius - innerRadius) * 0.5;
+            const x = cx + radius * Math.cos(-midAngle * RADIAN);
+            const y = cy + radius * Math.sin(-midAngle * RADIAN);
+            
+            const fontSize = window.innerWidth < 768 ? 10 : 14;
+
+            return (
+                <text x={x} y={y} fill="white" textAnchor={x > cx ? 'start' : 'end'} dominantBaseline="central" fontSize={fontSize} fontWeight="900" style={{ textShadow: '0px 0px 4px rgba(0,0,0,0.8)' }}>
+                    {`${(percent * 100).toFixed(0)}%`}
+                </text>
+            );
+        };
+
+        function App() {
+            const [activeRegion, setActiveRegion] = useState('sudeste');
+            const [activeTab, setActiveTab] = useState('flow');
+            const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
+
+            useEffect(() => {
+                const handleResize = () => setIsMobile(window.innerWidth < 768);
+                window.addEventListener('resize', handleResize);
+                return () => window.removeEventListener('resize', handleResize);
+            }, []);
+
+            return (
+                <div className="min-h-screen bg-slate-100 font-sans text-slate-900">
+                    
+                    {/* HERO */}
+                    <header className="bg-slate-950 text-white pt-16 pb-24 md:pt-24 md:pb-36 px-4 md:px-6 border-b-8 border-emerald-500">
+                        <div className="max-w-7xl mx-auto text-center">
+                            
+                            {/* LOGOMARCA INSERIDA AQUI */}
+                            <img 
+                                src="https://i.postimg.cc/QdxSFw8z/det.png" 
+                                alt="Logo DET" 
+                                className="h-16 md:h-24 mx-auto mb-8 object-contain"
+                            />
+
+                            <span className="inline-block py-2 px-4 md:px-6 rounded-full bg-slate-800 border-2 border-slate-600 text-emerald-400 text-xs md:text-sm font-black tracking-widest mb-6 md:mb-8 shadow-2xl">
+                                RELATÓRIO ESTRATÉGICO 2025
+                            </span>
+                            <h1 className="text-4xl md:text-7xl lg:text-8xl font-black mb-6 md:mb-10 leading-tight tracking-tighter drop-shadow-lg">
+                                Educação & <br/>
+                                <span className="text-emerald-400">Futuro Industrial</span>
+                            </h1>
+                            <p className="text-lg md:text-2xl text-slate-200 font-bold max-w-4xl mx-auto leading-relaxed bg-slate-900/50 p-4 rounded-xl backdrop-blur-sm border border-slate-700">
+                                Insights para conectar <span className="text-emerald-400 border-b-2 border-emerald-400">Sala de Aula</span>, <span className="text-indigo-400 border-b-2 border-indigo-400">Indústria</span> e <span className="text-blue-400 border-b-2 border-blue-400">Inovação</span>.
+                            </p>
+                        </div>
+                    </header>
+
+                    <main className="max-w-7xl mx-auto px-4 -mt-16 md:-mt-24 pb-12 md:pb-24 space-y-12 md:space-y-24 relative z-20">
+
+                        {/* 1. MÓDULO EDUCACIONAL */}
+                        <section className="bg-white rounded-2xl md:rounded-[2rem] shadow-2xl border-2 border-slate-300 p-4 md:p-14">
+                            <SectionHeader title="1. O Diagnóstico" iconName="AlertTriangle" color="red" />
+                            
+                            <DidacticGuide title="Contexto Crítico" type="alert">
+                                <p>Os dados abaixo revelam um "Apagão de Talentos". A demanda por engenheiros (linha vermelha) sobe, mas a formação (barra azul) não acompanha.</p>
+                                <p className="mt-3 font-bold text-red-800 bg-red-50 p-2 rounded">⚠️ Atenção para o Gap Acumulado: Vagas que existem mas não são preenchidas.</p>
+                            </DidacticGuide>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6 mb-8 md:mb-12">
+                                <DataCard title="Vagas Abertas" value="106k" subtext="Indústria Precisa" trend="up" type="danger" />
+                                <DataCard title="Formados/Ano" value="38k" subtext="Universidade Entrega" trend="down" type="neutral" />
+                                <DataCard title="Evasão" value="58%" subtext="Desistem do Curso" trend="up" type="danger" />
+                                <DataCard title="Gap" value="-75k" subtext="Déficit Acumulado" trend="down" type="danger" />
+                            </div>
+
+                            <div className="bg-slate-50 rounded-2xl md:rounded-3xl p-4 md:p-8 border-2 border-slate-300 shadow-inner">
+                                <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6">
+                                    <h3 className="text-lg md:text-xl font-black text-slate-800 flex items-center gap-2 mb-4 md:mb-0">
+                                        <Icons.MousePointerClick className="w-5 h-5 md:w-6 md:h-6 text-indigo-600 animate-bounce" />
+                                        Selecione uma análise:
+                                    </h3>
+                                    <div className="flex gap-2 bg-white p-2 rounded-xl border-2 border-slate-300 shadow-sm w-full md:w-auto overflow-x-auto scrollbar-hide">
+                                        {[{id: 'flow', label: 'Fluxo'}, {id: 'causes', label: 'Causas'}, {id: 'skills', label: 'Skills'}].map(tab => (
+                                            <button key={tab.id} onClick={() => setActiveTab(tab.id)} className={`px-4 py-2 md:px-6 md:py-3 rounded-lg font-bold text-sm whitespace-nowrap transition-all border-2 flex-shrink-0 ${activeTab === tab.id ? 'border-indigo-600 bg-indigo-600 text-white shadow-md transform md:scale-105' : 'border-transparent bg-slate-100 text-slate-600 hover:bg-slate-200 hover:border-slate-300'}`}>{tab.label}</button>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                <div className="min-h-[400px] md:min-h-[450px] bg-white rounded-2xl p-2 md:p-4 border border-slate-200 shadow-sm relative">
+                                    <div className="absolute top-2 right-2 md:top-4 md:right-4 z-10"><InteractiveBadge text="Passe o mouse" /></div>
+                                    
+                                    {activeTab === 'flow' && (
+                                        <div className="animate-fadeIn h-full">
+                                            <div className="flex justify-between items-center mb-4 px-2 pt-2 md:pt-0">
+                                                <p className="text-xs md:text-sm font-bold text-slate-700 bg-slate-100 px-3 py-1 rounded-full border border-slate-300">📊 Oferta vs Demanda</p>
+                                            </div>
+                                            <ResponsiveContainer width="100%" height={380}>
+                                                <ComposedChart data={engineeringFlowData} margin={{top: 30, right: 10, left: -20, bottom: 10}}>
+                                                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#cbd5e1" />
+                                                    <XAxis dataKey="year" tick={{fontWeight:'900', fill: '#1e293b', fontSize: isMobile ? 10 : 14}} axisLine={{strokeWidth: 2}} />
+                                                    <YAxis tick={{fontWeight:'bold', fill: '#475569', fontSize: isMobile ? 10 : 14}} axisLine={{strokeWidth: 2}} />
+                                                    <Tooltip contentStyle={{border: '2px solid #1e293b', borderRadius: '8px', boxShadow: '0 4px 12px rgba(0,0,0,0.1)'}} />
+                                                    <Legend verticalAlign="top" height={40} wrapperStyle={{fontWeight: 'bold', color: '#0f172a', fontSize: isMobile ? 10 : 14}} />
+                                                    <Bar dataKey="formados" name="Formados" fill="#2563eb" barSize={isMobile ? 30 : 60} radius={[6,6,0,0]}>
+                                                        <LabelList dataKey="formados" position="top" fill="#1e3a8a" fontSize={isMobile ? 10 : 14} fontWeight="900" formatter={(val) => `${val/1000}k`} />
+                                                    </Bar>
+                                                    <Line type="monotone" dataKey="demanda" name="Meta" stroke="#dc2626" strokeWidth={isMobile ? 3 : 5} dot={{r: 4, strokeWidth: 2, fill: 'white'}}>
+                                                        <LabelList dataKey="demanda" position="top" fill="#991b1b" fontSize={isMobile ? 10 : 14} fontWeight="900" formatter={(val) => `${val/1000}k`} offset={10} />
+                                                    </Line>
+                                                </ComposedChart>
+                                            </ResponsiveContainer>
+                                            <ChartFooter source="CNI e Inep" period="2020-2025" note="Valores em milhares." />
+                                        </div>
+                                    )}
+
+                                    {activeTab === 'causes' && (
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-10 items-center animate-fadeIn p-2 md:p-4">
+                                            <div className="h-[300px] md:h-[380px] relative">
+                                                <ResponsiveContainer width="100%" height="100%">
+                                                    <PieChart>
+                                                        <Pie data={evasionCausesData} cx="50%" cy="50%" labelLine={false} label={renderCustomizedLabel} outerRadius={isMobile ? 100 : 140} dataKey="value" stroke="#fff" strokeWidth={3}>
+                                                            {evasionCausesData.map((entry, index) => <Cell key={index} fill={entry.color} />)}
+                                                        </Pie>
+                                                        <Tooltip />
+                                                    </PieChart>
+                                                </ResponsiveContainer>
+                                            </div>
+                                            <div>
+                                                <h4 className="font-black text-slate-900 text-xl md:text-2xl mb-2 text-center md:text-left">Por que os alunos desistem?</h4>
+                                                <p className="text-slate-600 mb-6 font-medium text-center md:text-left text-sm md:text-base">Não é só dinheiro. A maior causa é a base fraca em matemática.</p>
+                                                <ul className="space-y-3 md:space-y-4">
+                                                    {evasionCausesData.map((item, i) => (
+                                                        <li key={i} className="flex items-center justify-between p-3 md:p-4 bg-slate-50 rounded-xl border-2 border-slate-200 hover:border-slate-400 transition-colors">
+                                                            <span className="flex items-center gap-2 md:gap-3 font-bold text-slate-800 text-sm md:text-lg">
+                                                                <span className="w-3 h-3 md:w-5 md:h-5 rounded-md shadow-sm flex-shrink-0" style={{backgroundColor: item.color}}></span>
+                                                                {item.name}
+                                                            </span>
+                                                            <span className="font-black text-sm md:text-xl text-slate-900">{item.value}%</span>
+                                                        </li>
+                                                    ))}
+                                                </ul>
+                                                <ChartFooter source="Semesp" period="2023" />
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {activeTab === 'skills' && (
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-10 items-center animate-fadeIn p-2 md:p-4">
+                                            <div className="h-[300px] md:h-[380px] relative">
+                                                <ResponsiveContainer width="100%" height="100%">
+                                                    <RadarChart cx="50%" cy="50%" outerRadius={isMobile ? "60%" : "75%"} data={skillsGapData}>
+                                                        <PolarGrid stroke="#94a3b8" strokeWidth={2} />
+                                                        <PolarAngleAxis dataKey="subject" tick={{fontSize: isMobile ? 10 : 13, fontWeight: '900', fill: '#0f172a'}} />
+                                                        <PolarRadiusAxis angle={30} domain={[0, 100]} tick={false} />
+                                                        <Radar name="Ensino" dataKey="academia" stroke="#2563eb" strokeWidth={3} fill="#2563eb" fillOpacity={0.4} />
+                                                        <Radar name="Mercado" dataKey="mercado" stroke="#dc2626" strokeWidth={3} fill="#dc2626" fillOpacity={0.4} />
+                                                        <Legend wrapperStyle={{fontSize: isMobile ? '12px' : '14px', fontWeight: 'bold', paddingTop: '20px'}} />
+                                                        <Tooltip />
+                                                    </RadarChart>
+                                                </ResponsiveContainer>
+                                            </div>
+                                            <div>
+                                                <h4 className="font-black text-slate-900 text-xl md:text-2xl mb-4 text-center md:text-left">O Desencontro de Habilidades</h4>
+                                                <div className="p-4 md:p-5 bg-slate-50 rounded-xl border-l-8 border-red-500 shadow-md mb-4">
+                                                    <strong className="block text-red-900 text-base md:text-lg mb-2">Conclusão:</strong>
+                                                    <p className="text-slate-800 font-bold text-sm md:text-base">O aluno sai sabendo calcular integrais, mas não sabe gerir um projeto real.</p>
+                                                </div>
+                                                <ChartFooter source="WEF & LinkedIn" period="2024" />
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        </section>
+
+                        {/* 2. MÓDULO REGIONAL */}
+                        <section className="bg-slate-900 text-white rounded-2xl md:rounded-[2rem] shadow-2xl p-4 md:p-14 border-t-8 border-emerald-500">
+                            
+                            <SectionHeader title="2. Solução Regional" iconName="MapPin" color="emerald" textColor="text-white" />
+                            
+                            <div className="bg-slate-800 p-4 md:p-8 rounded-2xl border-2 border-slate-600 mb-8 md:mb-10">
+                                <div className="flex flex-col md:flex-row gap-4 md:gap-6 items-center md:items-start">
+                                    <Icons.Globe className="w-12 h-12 md:w-16 md:h-16 text-emerald-400 flex-shrink-0" />
+                                    <div>
+                                        <h4 className="text-xl md:text-2xl font-black text-emerald-400 mb-2 md:mb-3 text-center md:text-left">O Brasil não é igual em todo lugar</h4>
+                                        <p className="text-white text-base md:text-lg font-medium leading-relaxed text-center md:text-left">
+                                            Tentar aplicar a mesma solução em São Paulo e na Amazônia é um erro. Cada região tem uma "vocação" única.
+                                        </p>
+                                        <div className="mt-4 flex items-center justify-center md:justify-start gap-2 bg-slate-900 px-4 py-2 rounded-lg border border-slate-500 text-emerald-300 font-bold text-sm animate-pulse">
+                                            <Icons.Hand className="w-5 h-5" /> Clique na lista abaixo para explorar 👇
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 md:gap-8">
+                                <div className="lg:col-span-4 flex flex-col gap-3">
+                                    <p className="text-slate-300 text-xs font-bold uppercase tracking-widest mb-2 pl-2 flex items-center gap-2">
+                                        <Icons.MousePointerClick className="w-4 h-4"/> Selecione uma Região:
+                                    </p>
+                                    {Object.keys(regionalDeepData).map((key) => {
+                                        const isActive = activeRegion === key;
+                                        return (
+                                            <button key={key} onClick={() => setActiveRegion(key)} className={`w-full text-left p-4 md:p-5 rounded-2xl border-2 transition-all duration-200 group relative overflow-hidden ${isActive ? 'bg-white text-slate-900 border-white scale-105 shadow-[0_0_20px_rgba(255,255,255,0.3)] z-10' : 'bg-slate-800 text-slate-200 border-slate-700 hover:bg-slate-700 hover:border-slate-500'}`}>
+                                                <div className="flex justify-between items-center relative z-10">
+                                                    <span className="font-black text-base md:text-lg">{regionalDeepData[key].region}</span>
+                                                    {isActive ? <Icons.CheckCircle className="w-6 h-6 text-emerald-600" /> : <Icons.ChevronRight className="w-6 h-6 text-slate-400 group-hover:text-white" />}
+                                                </div>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+
+                                <div className="lg:col-span-8 bg-slate-800 p-6 md:p-10 rounded-2xl md:rounded-[2rem] border-2 border-slate-600 shadow-2xl relative">
+                                    <div className="absolute top-4 right-4 md:top-6 md:right-6"><InteractiveBadge text="Detalhes" /></div>
+                                    <h3 className="text-2xl md:text-4xl font-black mb-4 text-white leading-tight mt-6 md:mt-0">{regionalDeepData[activeRegion].title}</h3>
+                                    <p className="text-base md:text-xl text-emerald-200 font-bold mb-8 leading-relaxed border-l-4 border-emerald-500 pl-4">{regionalDeepData[activeRegion].intro}</p>
+                                    
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8">
+                                        <div className="bg-slate-900 p-4 md:p-6 rounded-2xl border border-slate-500 shadow-inner">
+                                            <strong className="block text-slate-300 text-xs font-black uppercase tracking-wider mb-4">Tecnologias Prioritárias</strong>
+                                            <div className="flex flex-wrap gap-2 md:gap-3">
+                                                {regionalDeepData[activeRegion].techs.map((tech, i) => (
+                                                    <span key={i} className="px-3 py-2 md:px-4 md:py-2 bg-slate-100 text-slate-900 text-xs md:text-sm font-bold rounded-lg border-2 border-slate-300 shadow-sm">{tech}</span>
+                                                ))}
+                                            </div>
+                                        </div>
+                                        <div className="bg-slate-900 p-4 md:p-6 rounded-2xl border border-slate-500 shadow-inner flex flex-col justify-center">
+                                            <strong className="block text-emerald-400 text-xs font-black uppercase tracking-wider mb-2">Potencial de Mercado</strong>
+                                            <p className="text-white text-base md:text-lg font-medium">{regionalDeepData[activeRegion].opportunity}</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </section>
+
+                        {/* 3. MÓDULO DE PATENTES */}
+                        <section className="bg-white rounded-2xl md:rounded-[2rem] shadow-xl border-2 border-slate-300 p-4 md:p-14">
+                            <SectionHeader title="3. Da Commodity ao Valor Agregado" iconName="FileText" color="indigo" />
+                            
+                            <DidacticGuide title="A Hélice Tripla da Inovação" type="success">
+                                <p>Para o Brasil deixar de depender apenas de safras e mineração, a <strong>Academia</strong> deve se conectar com a <strong>Indústria</strong>. Isso ocorre via PDI (Projetos de Pesquisa).</p>
+                            </DidacticGuide>
+
+                            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 md:gap-10 mb-10">
+                                <div className="bg-slate-50 p-4 md:p-6 rounded-2xl shadow-md border-2 border-slate-200">
+                                    <div className="flex justify-between items-center mb-4">
+                                        <h3 className="font-black text-slate-900 text-lg md:text-xl">Propriedade Intelectual</h3>
+                                        <InteractiveBadge text="Gráfico" />
+                                    </div>
+                                    <p className="text-sm font-bold text-slate-600 mb-6">Comparativo: Brasileiros vs Estrangeiros</p>
+                                    <div className="h-[300px]">
+                                        <ResponsiveContainer width="100%" height="100%">
+                                            <BarChart data={patentParticipationData} layout="vertical">
+                                                <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#cbd5e1" />
+                                                <XAxis type="number" hide />
+                                                <YAxis dataKey="year" type="category" width={50} tick={{fontWeight:'900', fontSize: 14}} />
+                                                <Legend wrapperStyle={{fontWeight: 'bold'}} />
+                                                <Bar dataKey="residentes" name="% Brasileiros" stackId="a" fill="#4F46E5" barSize={40}>
+                                                    <LabelList dataKey="residentes" position="center" fill="white" fontWeight="900" fontSize={14} formatter={(val) => `${val}%`} />
+                                                </Bar>
+                                                <Bar dataKey="naoResidentes" name="% Estrangeiros" stackId="a" fill="#94a3b8" barSize={40}>
+                                                    <LabelList dataKey="naoResidentes" position="center" fill="#1e293b" fontWeight="900" fontSize={14} formatter={(val) => `${val}%`} />
+                                                </Bar>
+                                            </BarChart>
+                                        </ResponsiveContainer>
+                                    </div>
+                                    <ChartFooter source="INPI" period="2015 vs 2024" />
+                                </div>
+
+                                <div className="bg-slate-50 p-4 md:p-6 rounded-2xl shadow-md border-2 border-slate-200">
+                                    <div className="flex justify-between items-center mb-4">
+                                        <h3 className="font-black text-slate-900 text-lg md:text-xl">Top Inventores</h3>
+                                        <InteractiveBadge text="Gráfico" />
+                                    </div>
+                                    <p className="text-sm font-bold text-slate-600 mb-6">As Universidades lideram a inovação nacional.</p>
+                                    <div className="h-[300px]">
+                                        <ResponsiveContainer width="100%" height="100%">
+                                            <BarChart data={topICTsPatentsData} layout="vertical" margin={{right: 40}}>
+                                                <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#cbd5e1" />
+                                                <XAxis type="number" hide />
+                                                <YAxis dataKey="name" type="category" width={100} tick={{fontSize: 12, fontWeight:'900', fill: '#0f172a'}} />
+                                                <Bar dataKey="valor" name="Patentes" fill="#10B981" barSize={25} radius={[0,6,6,0]}>
+                                                    <LabelList dataKey="valor" position="right" fill="#064e3b" fontSize={14} fontWeight="900" />
+                                                </Bar>
+                                            </BarChart>
+                                        </ResponsiveContainer>
+                                    </div>
+                                    <ChartFooter source="INPI Ranking" period="2024" />
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                                <div className="bg-indigo-50 p-5 rounded-2xl border-l-8 border-indigo-600 shadow-md">
+                                    <strong className="flex items-center gap-2 text-indigo-900 text-lg mb-2"><Icons.Banknote className="w-5 h-5" /> Quem financia?</strong>
+                                    <p className="text-slate-900 font-medium">A <strong>FINEP</strong> oferece recursos a fundo perdido para superar o "Vale da Morte".</p>
+                                </div>
+                                <div className="bg-red-50 p-5 rounded-2xl border-l-8 border-red-600 shadow-md">
+                                    <strong className="flex items-center gap-2 text-red-900 text-lg mb-2"><Icons.Scale className="w-5 h-5" /> O Desafio</strong>
+                                    <p className="text-slate-900 font-medium">Patentes ainda não são aceitas facilmente como garantia bancária (IP Finance).</p>
+                                </div>
+                                <div className="bg-emerald-50 p-5 rounded-2xl border-l-8 border-emerald-600 shadow-md">
+                                    <strong className="flex items-center gap-2 text-emerald-900 text-lg mb-2"><Icons.MapPin className="w-5 h-5" /> Destaque</strong>
+                                    <p className="text-slate-900 font-medium"><strong>Paraíba e Goiás</strong> crescem acima da média nacional em inovação.</p>
+                                </div>
+                            </div>
+                        </section>
+
+                        {/* 4. PLANO DE AÇÃO (ATUALIZADO COM EXEMPLOS REAIS) */}
+                        <section className="bg-white rounded-2xl md:rounded-[2rem] shadow-xl border-2 border-slate-300 p-4 md:p-14">
+                            <SectionHeader title="4. Plano de Ação" iconName="CheckCircle" color="emerald" />
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-8">
+                                {actionPlanData.map((item, index) => (
+                                    <div key={index} className="flex flex-col h-full bg-slate-50 rounded-2xl border-2 border-slate-300 shadow-lg hover:border-indigo-400 transition-colors p-6 relative overflow-hidden">
+                                        <div className="absolute top-0 left-0 w-full h-2 bg-indigo-600"></div>
+                                        <div className="flex items-center gap-3 mb-4">
+                                            <div className="w-10 h-10 rounded-full bg-indigo-600 text-white flex items-center justify-center font-black text-lg shadow-md">{index + 1}</div>
+                                            <div>
+                                                <span className="text-xs font-bold text-indigo-600 uppercase tracking-wider">{item.goal}</span>
+                                                <h4 className="font-black text-slate-900 text-lg">{item.phase}</h4>
+                                            </div>
+                                        </div>
+                                        <p className="text-slate-800 font-bold mb-6 text-lg border-b-2 border-slate-200 pb-4">{item.action}</p>
+                                        <div className="mt-auto bg-white p-4 rounded-xl border border-slate-200 shadow-inner">
+                                            <strong className="flex items-center gap-2 text-emerald-700 text-xs font-black uppercase tracking-wider mb-2">
+                                                <Icons.Briefcase className="w-4 h-4" /> Na Prática:
+                                            </strong>
+                                            <p className="text-slate-600 text-sm font-medium leading-relaxed">
+                                                {item.example}
+                                            </p>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </section>
+
+                    </main>
+
+                    <footer className="bg-slate-950 text-slate-400 py-12 md:py-20 text-center border-t-8 border-slate-800">
+                        <div className="max-w-4xl mx-auto px-4">
+                            <Icons.BookOpen className="w-12 h-12 mx-auto mb-6 text-slate-500" />
+                            <p className="mb-2 font-bold text-lg text-slate-200">Painel de Inteligência Estratégica</p>
+                            <p className="text-sm font-semibold text-emerald-400 mb-6">Elaborado por Antonio Balduino Neto - Especialista em Foresight Estratégico e Design de Futuros</p>
+                            <p className="text-xs md:text-sm opacity-60 max-w-2xl mx-auto leading-relaxed">Fontes: CNI, INPI, INEP, FINEP.</p>
+                        </div>
+                    </footer>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
